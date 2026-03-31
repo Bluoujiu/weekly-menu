@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每周菜单生成器</title>
+<style>
+:root {
+  --primary: #D35400;
+  --primary-light: #FFF0E5;
+  --green: #2E7D32;
+  --red: #C62828;
+  --bg: #FAF6F2;
+  --card: #FFFFFF;
+  --text: #2C3E50;
+  --text-light: #666;
+  --border: #F0E6DD;
+  --shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.6;
+}
+header {
+  background: linear-gradient(135deg, #C0392B, #D35400, #E67E22);
+  color: white; padding: 20px 15px 0; text-align: center;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+}
+h1 { font-size: 22px; margin-bottom: 2px; letter-spacing: 1px; }
+.week-range { font-size: 13px; opacity: 0.9; margin-bottom: 8px; }
+.nutrition-bar {
+  display: flex; gap: 10px; justify-content: center; margin-bottom: 12px; flex-wrap: wrap;
+}
+.nutrition-item {
+  display: flex; align-items: center; gap: 4px; font-size: 12px;
+  background: rgba(255,255,255,0.18); padding: 3px 10px; border-radius: 15px;
+}
+.btn-group { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; flex-wrap: wrap; }
+.btn {
+  padding: 9px 18px; border: none; border-radius: 25px; font-size: 13px;
+  cursor: pointer; transition: all 0.2s; font-weight: 500;
+}
+.btn.primary { background: white; color: var(--primary); }
+.btn.primary:active { transform: scale(0.96); }
+.btn.secondary { background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.4); }
+.btn.text-btn { background: none; color: rgba(255,255,255,0.8); font-size: 12px; padding: 4px 10px; text-decoration: underline; }
+.tabs { display: flex; }
+.tab {
+  flex: 1; padding: 10px; background: rgba(255,255,255,0.1); border: none;
+  color: rgba(255,255,255,0.7); cursor: pointer; font-size: 14px; transition: all 0.2s;
+}
+.tab.active { background: var(--bg); color: var(--text); font-weight: bold; border-radius: 10px 10px 0 0; }
+main { padding: 12px; max-width: 800px; margin: 0 auto; }
+
+.day-card {
+  background: var(--card); border-radius: 12px; margin-bottom: 12px;
+  box-shadow: var(--shadow); overflow: hidden;
+  animation: fadeIn 0.4s ease-out backwards;
+}
+.day-card:nth-child(2) { animation-delay: 0.05s; }
+.day-card:nth-child(3) { animation-delay: 0.1s; }
+.day-card:nth-child(4) { animation-delay: 0.15s; }
+.day-card:nth-child(5) { animation-delay: 0.2s; }
+.day-card:nth-child(6) { animation-delay: 0.25s; }
+.day-card:nth-child(7) { animation-delay: 0.3s; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+.day-header {
+  padding: 12px 16px; font-weight: bold; font-size: 15px; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center;
+  background: #FFF8F3; border-bottom: 1px solid var(--border); user-select: none;
+}
+.day-header:active { background: #FFF0E5; }
+.day-tags { display: flex; gap: 4px; font-weight: normal; }
+.arrow { transition: transform 0.3s; font-size: 12px; color: #999; }
+.day-header.collapsed .arrow { transform: rotate(-90deg); }
+.day-content { overflow: hidden; transition: max-height 0.3s ease; }
+.day-content.collapsed { max-height: 0 !important; }
+
+.meal-section { padding: 12px 16px; }
+.meal-section + .meal-section { border-top: 1px solid #F5EDE6; }
+.meal-title {
+  font-size: 14px; font-weight: bold; color: var(--primary); margin-bottom: 10px;
+  display: flex; align-items: center; gap: 6px;
+}
+.meal-title.dinner { color: #6A1B9A; }
+.dish-item { margin-bottom: 12px; padding-left: 12px; border-left: 3px solid #F0E6DD; }
+.dish-item:last-child { margin-bottom: 4px; }
+.dish-name {
+  font-weight: 600; font-size: 15px; display: flex; align-items: center;
+  gap: 6px; margin-bottom: 3px; flex-wrap: wrap;
+}
+.swap-btn {
+  background: none; border: none; color: #BBB; cursor: pointer;
+  font-size: 13px; padding: 2px 6px; border-radius: 4px; transition: all 0.2s;
+}
+.swap-btn:hover, .swap-btn:active { color: var(--primary); background: var(--primary-light); }
+.tag {
+  display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 10px;
+  font-weight: 500; letter-spacing: 0.5px;
+}
+.tag.d3 { background: #E8F5E9; color: var(--green); }
+.tag.iron { background: #FFEBEE; color: var(--red); }
+.dish-ing { font-size: 13px; color: var(--text-light); margin-bottom: 2px; }
+.dish-ing::before { content: "食材："; font-weight: 500; color: #999; }
+.dish-steps { font-size: 13px; color: #888; }
+.dish-steps::before { content: "做法："; font-weight: 500; color: #AAA; }
+
+.day-nutrition {
+  padding: 8px 16px; background: #FAFAFA; font-size: 12px; color: #999;
+  border-top: 1px solid var(--border);
+}
+
+/* Shopping list */
+.shop-category { margin-bottom: 16px; }
+.shop-category h3 {
+  font-size: 15px; margin-bottom: 8px; padding-bottom: 6px;
+  border-bottom: 2px solid var(--border);
+}
+.shop-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.shop-item {
+  background: #FFF8F3; padding: 5px 12px; border-radius: 20px;
+  font-size: 13px; border: 1px solid var(--border);
+}
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.8); color: white; padding: 10px 24px;
+  border-radius: 25px; font-size: 14px; opacity: 0; transition: opacity 0.3s;
+  z-index: 1000; pointer-events: none;
+}
+.toast.show { opacity: 1; }
+
+/* Print */
+@media print {
+  header { position: static; box-shadow: none; }
+  .btn-group, .tabs, .swap-btn, .toast { display: none !important; }
+  .day-card { break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }
+  .day-content.collapsed { max-height: none !important; }
+}
+@media (max-width: 400px) {
+  header { padding: 15px 10px 0; }
+  h1 { font-size: 19px; }
+  .btn { padding: 8px 14px; font-size: 12px; }
+  main { padding: 8px; }
+  .meal-section { padding: 10px 12px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🍽️ 每周菜单</h1>
+    <p class="week-range" id="weekRange"></p>
+    <div class="nutrition-bar" id="nutritionBar"></div>
+    <div class="btn-group">
+      <button class="btn primary" onclick="generateAndRender()">🔄 重新生成</button>
+      <button class="btn secondary" onclick="copyMenu()">📋 复制发给阿姨</button>
+      <button class="btn text-btn" id="toggleBtn" onclick="toggleSteps()">收起做法</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="tabMenu" onclick="switchTab('menu')">📅 本周菜单</button>
+      <button class="tab" id="tabShop" onclick="switchTab('shopping')">🛒 购物清单</button>
+    </div>
+  </header>
+  <main>
+    <div id="menuView"></div>
+    <div id="shoppingView" style="display:none"></div>
+  </main>
+  <div id="toast" class="toast"></div>
+</div>
+
+<script>
+// ===== 菜品数据库 =====
+// 份量均为3人份。shop: [名称, 数量, 单位, 分类]
+// 分类: meat, seafood, veg, egg, tofu, dry, other
+
+const MAINS = [
+  // ---- 牛肉 (富含铁) ----
+  { name:"番茄炖牛腩", cat:"beef", tags:["iron"],
+    ing:"牛腩500g、番茄3个、土豆1个、洋葱半个",
+    shop:[["牛腩",500,"g","meat"],["番茄",3,"个","veg"],["土豆",1,"个","veg"],["洋葱",1,"个","veg"]],
+    steps:"牛腩切块焯水。番茄切块炒出汁，加牛腩、土豆、洋葱块，加水大火烧开转小火炖1.5小时至酥烂，加盐调味。" },
+  { name:"黑椒牛柳", cat:"beef", tags:["iron"],
+    ing:"牛里脊400g、青红椒各1个、洋葱半个",
+    shop:[["牛里脊",400,"g","meat"],["青椒",1,"个","veg"],["红椒",1,"个","veg"],["洋葱",1,"个","veg"]],
+    steps:"牛里脊切条腌制（盐、黑胡椒、生抽、淀粉）15分钟。大火热油滑炒变色盛出，炒洋葱青红椒，回锅牛柳加黑椒汁翻炒均匀。" },
+  { name:"西芹炒牛肉", cat:"beef", tags:["iron"],
+    ing:"牛肉350g、西芹3根",
+    shop:[["牛肉",350,"g","meat"],["西芹",3,"根","veg"]],
+    steps:"牛肉切片腌制（生抽、料酒、淀粉）。西芹斜切焯水。热油滑炒牛肉变色盛出，炒西芹至断生回锅牛肉，加盐蚝油调味。" },
+  { name:"孜然牛肉", cat:"beef", tags:["iron"],
+    ing:"牛肉400g、洋葱1个",
+    shop:[["牛肉",400,"g","meat"],["洋葱",1,"个","veg"]],
+    steps:"牛肉切片腌制（生抽、料酒、淀粉）。热油滑炒牛肉变色，加洋葱丝炒软，撒孜然粉、辣椒粉、白芝麻翻炒出香。" },
+
+  // ---- 羊肉 (富含铁) ----
+  { name:"葱爆羊肉", cat:"lamb", tags:["iron"],
+    ing:"羊肉片400g、大葱3根",
+    shop:[["羊肉片",400,"g","meat"],["大葱",3,"根","veg"]],
+    steps:"大葱切段。大火热油快速滑炒羊肉至变色盛出，爆香葱段，回锅羊肉加生抽料酒孜然粉快速翻炒出锅。" },
+  { name:"孜然羊肉", cat:"lamb", tags:["iron"],
+    ing:"羊肉片400g、洋葱1个、青椒1个",
+    shop:[["羊肉片",400,"g","meat"],["洋葱",1,"个","veg"],["青椒",1,"个","veg"]],
+    steps:"热油大火快炒羊肉变色，加洋葱丝青椒炒软，撒孜然粉、辣椒粉、盐翻炒均匀出锅。" },
+
+  // ---- 猪肝 (铁含量极高) ----
+  { name:"爆炒猪肝", cat:"liver", tags:["iron"],
+    ing:"猪肝350g、青椒2个、木耳一小把",
+    shop:[["猪肝",350,"g","meat"],["青椒",2,"个","veg"],["干木耳",15,"g","dry"]],
+    steps:"猪肝切片浸泡30分钟去血水，腌制（料酒、生抽、淀粉）。大火热油快炒猪肝变色盛出，炒青椒木耳，回锅猪肝加盐醋调味快炒出锅。" },
+
+  // ---- 海鲜/鱼 (富含维生素D3) ----
+  { name:"香煎三文鱼", cat:"fish", tags:["d3"],
+    ing:"三文鱼排2块（约400g）、柠檬1个",
+    shop:[["三文鱼",400,"g","seafood"],["柠檬",1,"个","veg"]],
+    steps:"三文鱼擦干撒盐和黑胡椒。平底锅中火热油，鱼皮朝下煎3-4分钟至金黄翻面煎2分钟，挤柠檬汁食用。" },
+  { name:"清蒸鲈鱼", cat:"fish", tags:["d3"],
+    ing:"鲈鱼1条（约500g）、葱3根、姜1块",
+    shop:[["鲈鱼",1,"条","seafood"]],
+    steps:"鱼身划刀铺葱姜丝，大火蒸8-10分钟。倒掉蒸汁铺新葱丝，淋热油，浇蒸鱼豉油。" },
+  { name:"红烧带鱼", cat:"fish", tags:["d3"],
+    ing:"带鱼500g、葱姜适量",
+    shop:[["带鱼",500,"g","seafood"]],
+    steps:"带鱼切段裹薄粉煎至两面金黄。锅留底油炒香葱姜，加生抽老抽料酒糖和水，放入带鱼中火烧10分钟收汁。" },
+  { name:"蒜蓉粉丝蒸虾", cat:"fish", tags:["d3"],
+    ing:"大虾500g、粉丝1把、蒜1头",
+    shop:[["大虾",500,"g","seafood"],["粉丝",1,"把","dry"]],
+    steps:"虾开背去虾线，粉丝泡软铺底，摆虾，浇蒜蓉油（蒜末炒香加生抽蚝油），大火蒸8分钟撒葱花。" },
+  { name:"清蒸鳕鱼", cat:"fish", tags:["d3"],
+    ing:"鳕鱼块2块（约400g）、葱姜适量",
+    shop:[["鳕鱼",400,"g","seafood"]],
+    steps:"鳕鱼抹少许盐腌10分钟，铺葱姜大火蒸10分钟。倒掉蒸汁铺新葱丝，淋热油浇蒸鱼豉油。" },
+  { name:"酸菜鱼", cat:"fish", tags:["d3"],
+    ing:"草鱼片400g、酸菜1包（约250g）",
+    shop:[["鱼片",400,"g","seafood"],["酸菜",1,"包","veg"]],
+    steps:"鱼片腌制（蛋清、盐、淀粉）。酸菜炒香加水煮开倒大碗，鱼片入沸水烫熟捞入碗中，浇热油撒辣椒花椒。" },
+  { name:"白灼虾", cat:"fish", tags:["d3"],
+    ing:"基围虾500g、姜葱适量",
+    shop:[["基围虾",500,"g","seafood"]],
+    steps:"水加姜葱料酒烧开，放虾煮至变红（约2-3分钟）捞出。蘸料：生抽加姜丝香油。" },
+  { name:"油焖大虾", cat:"fish", tags:["d3"],
+    ing:"大虾500g、葱姜蒜适量",
+    shop:[["大虾",500,"g","seafood"]],
+    steps:"虾剪须开背去虾线。热油煎虾至两面变红，加葱姜蒜爆香，加番茄酱生抽糖料酒和少量水，中火焖5分钟收汁。" },
+
+  // ---- 猪肉 ----
+  { name:"红烧排骨", cat:"pork", tags:[],
+    ing:"排骨600g、葱姜八角适量",
+    shop:[["排骨",600,"g","meat"]],
+    steps:"排骨焯水。锅中炒糖色放排骨翻炒上色，加生抽老抽料酒八角，加水没过排骨大火烧开转小火炖40分钟，大火收汁。" },
+  { name:"糖醋排骨", cat:"pork", tags:[],
+    ing:"小排500g",
+    shop:[["小排",500,"g","meat"]],
+    steps:"小排焯水沥干腌制（盐、料酒）15分钟，裹淀粉炸至金黄。锅中加糖醋生抽番茄酱熬汁，倒入排骨翻炒裹匀撒白芝麻。" },
+  { name:"回锅肉", cat:"pork", tags:[],
+    ing:"五花肉400g、蒜苗3根、青椒2个",
+    shop:[["五花肉",400,"g","meat"],["蒜苗",3,"根","veg"],["青椒",2,"个","veg"]],
+    steps:"五花肉整块煮熟切薄片。热锅不放油煸炒出油，加豆瓣酱炒出红油，放蒜苗青椒翻炒，加少许生抽糖调味。" },
+  { name:"红烧肉", cat:"pork", tags:[],
+    ing:"五花肉600g",
+    shop:[["五花肉",600,"g","meat"]],
+    steps:"五花肉切块焯水。锅中炒糖色放肉翻炒上色，加葱姜八角生抽老抽料酒，加水没过大火烧开小火炖1小时至酥烂，大火收汁。" },
+  { name:"鱼香肉丝", cat:"pork", tags:[],
+    ing:"猪里脊300g、木耳一小把、胡萝卜1根、青椒1个",
+    shop:[["猪里脊",300,"g","meat"],["干木耳",15,"g","dry"],["胡萝卜",1,"根","veg"],["青椒",1,"个","veg"]],
+    steps:"肉丝腌制（盐料酒淀粉）。调鱼香汁（醋糖生抽豆瓣酱淀粉水）。热油炒肉丝变色盛出，炒配菜断生，回锅肉丝倒鱼香汁翻炒均匀。" },
+  { name:"蒜苔炒肉丝", cat:"pork", tags:[],
+    ing:"猪肉300g、蒜苔400g",
+    shop:[["猪肉",300,"g","meat"],["蒜苔",400,"g","veg"]],
+    steps:"猪肉切丝腌制（生抽料酒淀粉）。蒜苔切段。热油炒肉丝变色盛出，炒蒜苔断生回锅肉丝，加盐调味。" },
+
+  // ---- 鸡肉 ----
+  { name:"宫保鸡丁", cat:"chicken", tags:[],
+    ing:"鸡胸肉400g、花生米100g、黄瓜1根、干辣椒适量",
+    shop:[["鸡胸肉",400,"g","meat"],["花生米",100,"g","dry"],["黄瓜",1,"根","veg"]],
+    steps:"鸡肉切丁腌制（盐料酒淀粉）。调宫保汁（醋糖生抽淀粉水）。热油炒鸡丁变色盛出，炒干辣椒花椒加黄瓜丁，回锅鸡丁倒汁翻炒撒花生。" },
+  { name:"可乐鸡翅", cat:"chicken", tags:[],
+    ing:"鸡翅中500g、可乐1罐（330ml）",
+    shop:[["鸡翅中",500,"g","meat"],["可乐",1,"罐","other"]],
+    steps:"鸡翅划刀焯水。锅中放油煎至两面金黄，加葱姜生抽老抽，倒可乐没过鸡翅，大火烧开小火炖20分钟，大火收汁至浓稠。" },
+  { name:"香菇蒸鸡", cat:"chicken", tags:[],
+    ing:"鸡腿3个、干香菇8朵",
+    shop:[["鸡腿",3,"个","meat"],["干香菇",8,"朵","dry"]],
+    steps:"鸡腿剁块腌制（生抽老抽蚝油料酒糖淀粉姜片）30分钟。香菇泡发切片与鸡块拌匀，大火蒸25分钟撒葱花。" },
+  { name:"黄焖鸡", cat:"chicken", tags:[],
+    ing:"鸡腿3个、香菇8朵、青椒2个、土豆1个",
+    shop:[["鸡腿",3,"个","meat"],["干香菇",8,"朵","dry"],["青椒",2,"个","veg"],["土豆",1,"个","veg"]],
+    steps:"鸡腿剁块焯水。热油炒糖色放鸡块上色，加生抽老抽蚝油、香菇土豆，加水焖20分钟，加青椒炒匀。" }
+];
+
+const VEGETABLES = [
+  { name:"蒜蓉西兰花", tags:[],
+    ing:"西兰花1颗（约400g）、蒜4瓣",
+    shop:[["西兰花",1,"颗","veg"]],
+    steps:"西兰花掰小朵焯水。热油爆香蒜末，放西兰花翻炒加盐蚝油调味。" },
+  { name:"清炒菠菜", tags:["iron"],
+    ing:"菠菜400g、蒜3瓣",
+    shop:[["菠菜",400,"g","veg"]],
+    steps:"菠菜焯水沥干。热油爆香蒜末放菠菜快速翻炒，加盐调味出锅。" },
+  { name:"干煸四季豆", tags:[],
+    ing:"四季豆400g、肉末100g",
+    shop:[["四季豆",400,"g","veg"],["肉末",100,"g","meat"]],
+    steps:"四季豆掰段干煸至表面起皱。锅中炒香肉末，放四季豆翻炒加盐生抽调味。" },
+  { name:"地三鲜", tags:[],
+    ing:"茄子1个、土豆1个、青椒2个",
+    shop:[["茄子",1,"个","veg"],["土豆",1,"个","veg"],["青椒",2,"个","veg"]],
+    steps:"茄子土豆切块过油炸至金黄，青椒切块。锅中爆香蒜，加生抽蚝油糖调汁，放三样翻炒裹汁。" },
+  { name:"蚝油生菜", tags:[],
+    ing:"生菜500g",
+    shop:[["生菜",500,"g","veg"]],
+    steps:"生菜焯水15秒捞出摆盘。锅中加蚝油生抽糖少许水烧开，淋在生菜上。" },
+  { name:"虎皮青椒", tags:[],
+    ing:"青椒6个、蒜3瓣",
+    shop:[["青椒",6,"个","veg"]],
+    steps:"青椒去籽。锅中不放油干煸青椒至表面起虎皮，加蒜末生抽醋糖翻炒入味。" },
+  { name:"凉拌黄瓜", tags:[],
+    ing:"黄瓜2根、蒜3瓣",
+    shop:[["黄瓜",2,"根","veg"]],
+    steps:"黄瓜拍碎切段，加蒜末、盐、醋、生抽、香油、辣椒油拌匀，冷藏后食用更佳。" },
+  { name:"蒜蓉秋葵", tags:[],
+    ing:"秋葵300g、蒜4瓣",
+    shop:[["秋葵",300,"g","veg"]],
+    steps:"秋葵焯水1分钟捞出。热油爆香蒜末加生抽蚝油调汁浇在秋葵上。" },
+  { name:"素炒山药", tags:[],
+    ing:"山药400g、木耳一小把、胡萝卜半根",
+    shop:[["山药",400,"g","veg"],["干木耳",10,"g","dry"],["胡萝卜",1,"根","veg"]],
+    steps:"山药去皮切片（戴手套），胡萝卜切片，木耳泡发。热油翻炒至断生加盐调味。" },
+  { name:"红烧茄子", tags:[],
+    ing:"茄子2个、蒜4瓣",
+    shop:[["茄子",2,"个","veg"]],
+    steps:"茄子切滚刀块。热油煎至两面金黄，加蒜末生抽老抽糖和少量水烧3分钟，大火收汁撒葱花。" },
+  { name:"凉拌木耳", tags:["iron"],
+    ing:"干木耳30g、胡萝卜半根、青椒1个",
+    shop:[["干木耳",30,"g","dry"],["胡萝卜",1,"根","veg"],["青椒",1,"个","veg"]],
+    steps:"木耳泡发焯水，胡萝卜青椒切丝焯水。加蒜末醋生抽香油辣椒油拌匀。" },
+  { name:"西红柿炒鸡蛋", tags:["d3"],
+    ing:"番茄3个、鸡蛋4个",
+    shop:[["番茄",3,"个","veg"],["鸡蛋",4,"个","egg"]],
+    steps:"鸡蛋打散炒熟盛出。番茄切块炒出汁加糖提鲜，倒回鸡蛋翻炒加盐调味。" },
+  { name:"韭菜炒鸡蛋", tags:["d3"],
+    ing:"韭菜300g、鸡蛋4个",
+    shop:[["韭菜",300,"g","veg"],["鸡蛋",4,"个","egg"]],
+    steps:"鸡蛋打散炒熟拨碎盛出。热油快炒韭菜断生，回锅鸡蛋加盐翻炒出锅。" },
+  { name:"麻婆豆腐", tags:[],
+    ing:"嫩豆腐1盒（约400g）、肉末100g",
+    shop:[["嫩豆腐",1,"盒","tofu"],["肉末",100,"g","meat"]],
+    steps:"豆腐切小块焯水。热油炒散肉末加豆瓣酱炒出红油，加水烧开放豆腐小火煮5分钟，勾芡撒花椒粉葱花。" },
+  { name:"家常豆腐", tags:[],
+    ing:"老豆腐1块（约400g）、青椒1个、木耳一小把",
+    shop:[["老豆腐",1,"块","tofu"],["青椒",1,"个","veg"],["干木耳",10,"g","dry"]],
+    steps:"豆腐切三角煎至两面金黄。热油炒豆瓣酱出红油，加青椒木耳翻炒放豆腐，加生抽糖少量水烧入味勾薄芡。" },
+  { name:"醋溜白菜", tags:[],
+    ing:"大白菜半颗（约400g）、干辣椒5个",
+    shop:[["大白菜",1,"颗","veg"]],
+    steps:"白菜叶梗分开切。大火热油爆香干辣椒花椒，先炒菜梗再加菜叶，加醋盐糖快速翻炒出锅。" },
+  { name:"清炒油麦菜", tags:[],
+    ing:"油麦菜400g、蒜3瓣",
+    shop:[["油麦菜",400,"g","veg"]],
+    steps:"油麦菜洗净切段。热油爆香蒜末大火快炒至断生加盐调味。" },
+  { name:"蒜蓉空心菜", tags:[],
+    ing:"空心菜400g、蒜4瓣",
+    shop:[["空心菜",400,"g","veg"]],
+    steps:"空心菜摘段。热油爆香蒜末大火快炒至断生加盐调味。" }
+];
+
+const SOUPS = [
+  { name:"紫菜蛋花汤", tags:["d3"],
+    ing:"紫菜10g、鸡蛋2个",
+    shop:[["紫菜",10,"g","dry"],["鸡蛋",2,"个","egg"]],
+    steps:"水烧开加紫菜煮1分钟，淋入打散的蛋液，加盐香油调味。" },
+  { name:"番茄蛋汤", tags:["d3"],
+    ing:"番茄2个、鸡蛋2个",
+    shop:[["番茄",2,"个","veg"],["鸡蛋",2,"个","egg"]],
+    steps:"番茄切块炒出汁加水烧开，淋入蛋液加盐香油葱花调味。" },
+  { name:"冬瓜排骨汤", tags:[],
+    ing:"排骨300g、冬瓜400g",
+    shop:[["排骨",300,"g","meat"],["冬瓜",400,"g","veg"]],
+    steps:"排骨焯水加姜片和水大火烧开小火炖40分钟，加冬瓜块再炖15分钟，加盐调味。" },
+  { name:"玉米排骨汤", tags:[],
+    ing:"排骨300g、玉米2根、胡萝卜1根",
+    shop:[["排骨",300,"g","meat"],["玉米",2,"根","veg"],["胡萝卜",1,"根","veg"]],
+    steps:"排骨焯水加姜片和水大火烧开，加玉米段胡萝卜块小火炖1小时加盐调味。" },
+  { name:"菠菜猪肝汤", tags:["iron"],
+    ing:"猪肝200g、菠菜300g",
+    shop:[["猪肝",200,"g","meat"],["菠菜",300,"g","veg"]],
+    steps:"猪肝切片浸泡去血水焯水。水加姜片煮开放猪肝煮2分钟，加菠菜煮断生，加盐胡椒粉调味。" },
+  { name:"海带排骨汤", tags:[],
+    ing:"排骨300g、海带结200g",
+    shop:[["排骨",300,"g","meat"],["海带结",200,"g","veg"]],
+    steps:"排骨焯水加姜片和水大火烧开小火炖40分钟，加海带结再炖20分钟加盐调味。" },
+  { name:"山药排骨汤", tags:[],
+    ing:"排骨300g、山药400g",
+    shop:[["排骨",300,"g","meat"],["山药",400,"g","veg"]],
+    steps:"排骨焯水加姜片和水大火烧开小火炖40分钟，加山药块再炖15分钟至软糯加盐调味。" },
+  { name:"莲藕排骨汤", tags:[],
+    ing:"排骨300g、莲藕400g",
+    shop:[["排骨",300,"g","meat"],["莲藕",400,"g","veg"]],
+    steps:"排骨焯水莲藕切块。加姜片和水大火烧开放莲藕，小火炖1.5小时至粉糯加盐调味。" },
+  { name:"鲫鱼豆腐汤", tags:["d3"],
+    ing:"鲫鱼1条（约300g）、嫩豆腐1盒",
+    shop:[["鲫鱼",1,"条","seafood"],["嫩豆腐",1,"盒","tofu"]],
+    steps:"鲫鱼两面煎金黄，加姜片和开水大火煮至汤色奶白约15分钟，加豆腐块小火煮10分钟加盐葱花调味。" },
+  { name:"虫草花鸡汤", tags:[],
+    ing:"鸡半只（约500g）、虫草花30g、红枣6颗",
+    shop:[["鸡",500,"g","meat"],["虫草花",30,"g","dry"],["红枣",6,"颗","dry"]],
+    steps:"鸡块焯水加姜片虫草花红枣和水，大火烧开转小火炖1小时加盐调味。" },
+  { name:"香菇鸡汤", tags:[],
+    ing:"鸡半只（约500g）、干香菇8朵、红枣6颗",
+    shop:[["鸡",500,"g","meat"],["干香菇",8,"朵","dry"],["红枣",6,"颗","dry"]],
+    steps:"鸡块焯水香菇泡发。加姜片香菇红枣和水大火烧开转小火炖1小时加盐调味。" },
+  { name:"西红柿牛肉汤", tags:["iron"],
+    ing:"牛肉200g、番茄2个",
+    shop:[["牛肉",200,"g","meat"],["番茄",2,"个","veg"]],
+    steps:"牛肉切片腌制（盐料酒淀粉）。番茄炒出汁加水烧开放牛肉片煮变色，加盐胡椒粉香菜调味。" }
+];
+
+// ===== 工具函数 =====
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function getCatGroup(cat) {
+  if (cat === 'beef' || cat === 'lamb') return 'red_meat';
+  return cat;
+}
+
+const DAY_NAMES = ['周一','周二','周三','周四','周五','周六','周日'];
+
+function getWeekDates() {
+  const now = new Date();
+  const dow = now.getDay();
+  const mon = new Date(now);
+  mon.setDate(now.getDate() - (dow === 0 ? 6 : dow - 1));
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  const fmt = d => `${d.getMonth()+1}月${d.getDate()}日`;
+  return `${fmt(mon)} — ${fmt(sun)}`;
+}
+
+// ===== 菜单生成 =====
+let currentMenu = null;
+let showStepsFlag = true;
+
+function generateMenu() {
+  // 蛋白质分配：保证营养均衡
+  // 5鱼(D3) + 3红肉(铁) + 1猪肝(铁) + 3猪肉 + 2鸡肉 = 14
+  const dist = shuffle([
+    'fish','fish','fish','fish','fish',
+    'red_meat','red_meat','red_meat',
+    'liver',
+    'pork','pork','pork',
+    'chicken','chicken'
+  ]);
+
+  // 选择主菜
+  const usedMains = new Set();
+  const mains = dist.map(group => {
+    let pool = MAINS.filter(d => getCatGroup(d.cat) === group && !usedMains.has(d.name));
+    if (pool.length === 0) pool = MAINS.filter(d => !usedMains.has(d.name));
+    const dish = pickRandom(pool);
+    usedMains.add(dish.name);
+    return dish;
+  });
+
+  // 选择素菜（确保至少4道含铁/D3标签）
+  const vegs = pickDishes(VEGETABLES, 14, 4);
+
+  // 选择汤品（确保至少3道含铁/D3标签）
+  const soups = pickDishes(SOUPS, 14, 3);
+
+  // 组装每日菜单
+  const menu = [];
+  for (let i = 0; i < 7; i++) {
+    menu.push({
+      lunch:  { main: mains[i*2],   veg: vegs[i*2],   soup: soups[i*2] },
+      dinner: { main: mains[i*2+1], veg: vegs[i*2+1], soup: soups[i*2+1] }
+    });
+  }
+  return menu;
+}
+
+function pickDishes(pool, count, minTagged) {
+  const tagged = pool.filter(d => d.tags && d.tags.length > 0);
+  const untagged = pool.filter(d => !d.tags || d.tags.length === 0);
+  const result = [];
+  const used = new Set();
+
+  // 先选有营养标签的
+  const st = shuffle(tagged);
+  for (let i = 0; i < Math.min(minTagged, st.length); i++) {
+    result.push(st[i]); used.add(st[i].name);
+  }
+
+  // 再从全部菜品中填满
+  const rest = shuffle(pool).filter(d => !used.has(d.name));
+  for (let i = 0; result.length < count && i < rest.length; i++) {
+    result.push(rest[i]); used.add(rest[i].name);
+  }
+
+  // 如果不够（池子太小），允许重复
+  while (result.length < count) {
+    result.push(pickRandom(pool));
+  }
+  return shuffle(result);
+}
+
+// ===== 渲染菜单 =====
+function renderAll() {
+  renderMenu();
+  renderShopping();
+  renderNutrition();
+  document.getElementById('weekRange').textContent = getWeekDates() + ' · 3人份';
+}
+
+function renderMenu() {
+  const container = document.getElementById('menuView');
+  let html = '';
+
+  currentMenu.forEach((day, di) => {
+    // 计算当天营养标签
+    const dayTags = new Set();
+    ['lunch','dinner'].forEach(m => {
+      ['main','veg','soup'].forEach(t => {
+        (day[m][t].tags || []).forEach(tag => dayTags.add(tag));
+      });
+    });
+
+    const tagHtml = [...dayTags].map(t =>
+      t === 'd3' ? '<span class="tag d3">维D3</span>' : '<span class="tag iron">铁</span>'
+    ).join('');
+
+    html += `<div class="day-card">
+      <div class="day-header" onclick="toggleDay(this)">
+        <span>${DAY_NAMES[di]} ${tagHtml}</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="day-content">
+        ${renderMeal(day.lunch, di, 'lunch', '🍚 午餐', '')}
+        ${renderMeal(day.dinner, di, 'dinner', '🌙 晚餐', 'dinner')}
+      </div>
+    </div>`;
+  });
+
+  container.innerHTML = html;
+  if (!showStepsFlag) {
+    document.querySelectorAll('.dish-steps').forEach(el => el.style.display = 'none');
+  }
+}
+
+function renderMeal(meal, dayIdx, mealKey, title, cls) {
+  return `<div class="meal-section">
+    <div class="meal-title ${cls}">${title}</div>
+    ${renderDish(meal.main, dayIdx, mealKey, 'main')}
+    ${renderDish(meal.veg, dayIdx, mealKey, 'veg')}
+    ${renderDish(meal.soup, dayIdx, mealKey, 'soup')}
+  </div>`;
+}
+
+function renderDish(dish, dayIdx, mealKey, type) {
+  const tagHtml = (dish.tags || []).map(t =>
+    t === 'd3' ? '<span class="tag d3">富含D3</span>' : '<span class="tag iron">富含铁</span>'
+  ).join('');
+
+  return `<div class="dish-item">
+    <div class="dish-name">
+      ${dish.name} ${tagHtml}
+      <button class="swap-btn" onclick="swapDish(${dayIdx},'${mealKey}','${type}')" title="换一道">🔁</button>
+    </div>
+    <div class="dish-ing">${dish.ing}</div>
+    <div class="dish-steps">${dish.steps}</div>
+  </div>`;
+}
+
+function renderNutrition() {
+  let d3Count = 0, ironCount = 0;
+  currentMenu.forEach(day => {
+    ['lunch','dinner'].forEach(m => {
+      ['main','veg','soup'].forEach(t => {
+        const tags = day[m][t].tags || [];
+        if (tags.includes('d3')) d3Count++;
+        if (tags.includes('iron')) ironCount++;
+      });
+    });
+  });
+
+  document.getElementById('nutritionBar').innerHTML = `
+    <div class="nutrition-item">🐟 维生素D3食材 <b>${d3Count}</b>道</div>
+    <div class="nutrition-item">🩸 富铁食材 <b>${ironCount}</b>道</div>
+  `;
+}
+
+// ===== 购物清单 =====
+function renderShopping() {
+  const items = {};
+
+  currentMenu.forEach(day => {
+    ['lunch','dinner'].forEach(m => {
+      ['main','veg','soup'].forEach(t => {
+        (day[m][t].shop || []).forEach(([name, qty, unit, cat]) => {
+          const key = `${name}|${unit}`;
+          if (items[key]) {
+            items[key].qty += qty;
+          } else {
+            items[key] = { name, qty, unit, cat };
+          }
+        });
+      });
+    });
+  });
+
+  const cats = {
+    meat:    { label:'🥩 肉类', items:[] },
+    seafood: { label:'🐟 海鲜', items:[] },
+    veg:     { label:'🥬 蔬菜', items:[] },
+    egg:     { label:'🥚 蛋类', items:[] },
+    tofu:    { label:'🫘 豆制品', items:[] },
+    dry:     { label:'🍄 干货', items:[] },
+    other:   { label:'📦 其他', items:[] }
+  };
+
+  Object.values(items).forEach(item => {
+    (cats[item.cat] || cats.other).items.push(item);
+  });
+
+  let html = '<div style="padding:4px 0">';
+  Object.values(cats).forEach(cat => {
+    if (cat.items.length === 0) return;
+    html += `<div class="shop-category"><h3>${cat.label}</h3><div class="shop-items">`;
+    cat.items.sort((a,b) => a.name.localeCompare(b.name));
+    cat.items.forEach(item => {
+      let qtyStr = item.qty % 1 === 0 ? item.qty : item.qty.toFixed(1);
+      html += `<span class="shop-item">${item.name} ${qtyStr}${item.unit}</span>`;
+    });
+    html += '</div></div>';
+  });
+  html += '</div>';
+
+  document.getElementById('shoppingView').innerHTML = html;
+}
+
+// ===== 复制到剪贴板 =====
+function copyMenu() {
+  let text = `📋 本周菜单（${getWeekDates()}）\n份量：3人份\n`;
+  text += `💡 营养重点：富含维生素D3和铁的食材已标注\n\n`;
+
+  currentMenu.forEach((day, i) => {
+    text += `${'━'.repeat(16)}\n📅 ${DAY_NAMES[i]}\n${'━'.repeat(16)}\n\n`;
+
+    [['lunch','🍚 午餐'],['dinner','🌙 晚餐']].forEach(([key, label]) => {
+      text += `${label}\n`;
+      ['main','veg','soup'].forEach(type => {
+        const d = day[key][type];
+        const tags = (d.tags||[]).map(t => t==='d3'?'[富含D3]':'[富含铁]').join('');
+        text += `• ${d.name} ${tags}\n`;
+        text += `  食材：${d.ing}\n`;
+        text += `  做法：${d.steps}\n`;
+      });
+      text += '\n';
+    });
+  });
+
+  // 购物清单
+  text += `\n🛒 本周采购清单\n${'━'.repeat(16)}\n`;
+  const items = {};
+  currentMenu.forEach(day => {
+    ['lunch','dinner'].forEach(m => {
+      ['main','veg','soup'].forEach(t => {
+        (day[m][t].shop || []).forEach(([name, qty, unit, cat]) => {
+          const key = `${name}|${unit}`;
+          if (items[key]) items[key].qty += qty;
+          else items[key] = { name, qty, unit, cat };
+        });
+      });
+    });
+  });
+
+  const catOrder = [
+    ['meat','🥩 肉类'],['seafood','🐟 海鲜'],['veg','🥬 蔬菜'],
+    ['egg','🥚 蛋类'],['tofu','🫘 豆制品'],['dry','🍄 干货'],['other','📦 其他']
+  ];
+  catOrder.forEach(([catKey, catLabel]) => {
+    const list = Object.values(items).filter(i => i.cat === catKey);
+    if (list.length === 0) return;
+    const str = list.map(i => {
+      let q = i.qty % 1 === 0 ? i.qty : i.qty.toFixed(1);
+      return `${i.name}${q}${i.unit}`;
+    }).join('、');
+    text += `${catLabel}：${str}\n`;
+  });
+
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('✅ 已复制！可以直接粘贴发给阿姨');
+  }).catch(() => {
+    // Fallback
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('✅ 已复制！可以直接粘贴发给阿姨');
+  });
+}
+
+// ===== 换一道菜 =====
+function swapDish(dayIdx, mealKey, type) {
+  const current = currentMenu[dayIdx][mealKey][type];
+  const pool = type === 'main' ? MAINS : type === 'veg' ? VEGETABLES : SOUPS;
+
+  // 收集当前菜单中该类型所有已用菜品
+  const used = new Set();
+  currentMenu.forEach(day => {
+    ['lunch','dinner'].forEach(m => {
+      used.add(day[m][type].name);
+    });
+  });
+
+  let alternatives;
+  if (type === 'main') {
+    // 优先同类蛋白质
+    const sameCat = pool.filter(d => getCatGroup(d.cat) === getCatGroup(current.cat) && !used.has(d.name));
+    alternatives = sameCat.length > 0 ? sameCat : pool.filter(d => !used.has(d.name));
+  } else {
+    alternatives = pool.filter(d => !used.has(d.name));
+  }
+
+  if (alternatives.length === 0) {
+    alternatives = pool.filter(d => d.name !== current.name);
+  }
+
+  if (alternatives.length === 0) {
+    showToast('没有更多备选了');
+    return;
+  }
+
+  currentMenu[dayIdx][mealKey][type] = pickRandom(alternatives);
+  saveMenu();
+  renderAll();
+  showToast('已更换：' + currentMenu[dayIdx][mealKey][type].name);
+}
+
+// ===== UI交互 =====
+function toggleDay(header) {
+  header.classList.toggle('collapsed');
+  const content = header.nextElementSibling;
+  if (content.classList.contains('collapsed')) {
+    content.classList.remove('collapsed');
+    content.style.maxHeight = content.scrollHeight + 'px';
+  } else {
+    content.style.maxHeight = content.scrollHeight + 'px';
+    requestAnimationFrame(() => { content.classList.add('collapsed'); });
+  }
+}
+
+function switchTab(tab) {
+  const menuView = document.getElementById('menuView');
+  const shopView = document.getElementById('shoppingView');
+  const tabMenu = document.getElementById('tabMenu');
+  const tabShop = document.getElementById('tabShop');
+
+  if (tab === 'menu') {
+    menuView.style.display = 'block'; shopView.style.display = 'none';
+    tabMenu.classList.add('active'); tabShop.classList.remove('active');
+  } else {
+    menuView.style.display = 'none'; shopView.style.display = 'block';
+    tabShop.classList.add('active'); tabMenu.classList.remove('active');
+  }
+}
+
+function toggleSteps() {
+  showStepsFlag = !showStepsFlag;
+  document.querySelectorAll('.dish-steps').forEach(el => {
+    el.style.display = showStepsFlag ? 'block' : 'none';
+  });
+  document.getElementById('toggleBtn').textContent = showStepsFlag ? '收起做法' : '展开做法';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ===== 持久化 =====
+function saveMenu() {
+  localStorage.setItem('weeklyMenu', JSON.stringify({ menu: currentMenu, ts: Date.now() }));
+}
+
+// 获取某个日期所在周的周一 0:00 时间戳
+function getMondayTimestamp(date) {
+  const d = new Date(date);
+  d.setHours(0,0,0,0);
+  const dow = d.getDay();
+  d.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1));
+  return d.getTime();
+}
+
+function loadMenu() {
+  try {
+    const data = JSON.parse(localStorage.getItem('weeklyMenu'));
+    if (data && data.menu) {
+      // 检查是否还在同一周，跨周则自动刷新
+      const savedMonday = getMondayTimestamp(data.ts);
+      const currentMonday = getMondayTimestamp(Date.now());
+      if (savedMonday !== currentMonday) return false; // 新的一周，需要重新生成
+      currentMenu = data.menu;
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+// ===== 初始化 =====
+function generateAndRender() {
+  currentMenu = generateMenu();
+  saveMenu();
+  renderAll();
+  showToast('🎉 新菜单已生成');
+}
+
+function init() {
+  if (!loadMenu()) {
+    currentMenu = generateMenu();
+    saveMenu();
+  }
+  renderAll();
+}
+
+init();
+</script>
+</body>
+</html>
